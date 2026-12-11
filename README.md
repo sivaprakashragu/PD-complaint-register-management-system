@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # PD-COMPLAINT
 
 Police department complaint registration and management system built with **Flask**, **Supabase**, and **ReportLab** (PDF export).
@@ -50,3 +51,6 @@ PD-COMPLAINT-management-system-main/
      ```sql
      UPDATE users SET role = 'admin' WHERE username = 'your_username';
      ```
+=======
+# PD-complaint-register-management-system
+>>>>>>> e100bbce9f01b927fafcfed9053aca8a7fff1ec6

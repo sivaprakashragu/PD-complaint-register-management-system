@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Staff Officer Dashboard{% endblock %}
+{% block page_title %}Officer Dashboard{% endblock %}
+
+{% block content %}
+<div class="grid-4">
+    <div class="card kpi-card">
+        <div class="kpi-label">Total Assigned</div>
+        <div class="kpi-value">{{ stats.total_assigned }}</div>
+        <div class="kpi-sub">All cases assigned to you</div>
+    </div>
+    <div class="card kpi-card">
+        <div class="kpi-label">Pending Acceptance</div>
+        <div class="kpi-value" style="color:var(--warning);">{{ stats.pending_acceptance }}</div>
+        <div class="kpi-sub">Awaiting your response</div>
+    </div>
+    <div class="card kpi-card">
+        <div class="kpi-label">Active Investigations</div>
+        <div class="kpi-value" style="color:var(--info);">{{ stats.in_progress }}</div>
+        <div class="kpi-sub">Currently in progress</div>
+    </div>
+    <div class="card kpi-card">
+        <div class="kpi-label">Completed Tasks</div>
+        <div class="kpi-value" style="color:var(--success);">{{ stats.completed }}</div>
+        <div class="kpi-sub">Resolved or closed</div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:24px;">
+    <div class="card-header">
+        <h3 class="card-title">Active Assigned Complaints</h3>
+        <a href="{{ url_for('view_complaints') }}" class="btn btn-outline btn-sm">Search &amp; Filter Cases</a>
+    </div>
+    {% if active_tasks %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Complainant</th>
+                        <th>Category</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>SLA Deadline</th>
+                        <th>Quick Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in active_tasks %}
+                    <tr>
+                        <td><strong>{{ c['display_code'] }}</strong></td>
+                        <td>{{ c['name'] }}</td>
+                        <td>{{ c['type'] }}</td>
+                        <td><span class="badge badge-{{ (c.get('priority') or 'Medium')|lower }}">{{ c.get('priority', 'Medium') }}</span></td>
+                        <td>
+                            <span class="badge badge-{{ 'process' if c['status'] == 'In Process' else c['status']|lower }}">{{ c['status'] }}</span>
+                            {% if c['is_overdue'] %}<span class="badge badge-rejected">Overdue</span>{% endif %}
+                        </td>
+                        <td style="font-size:12px;">{{ c.get('sla_deadline') | format_dt or '—' }}</td>
+                        <td>
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                {% if c.get('assignment_status') == 'Pending Acceptance' %}
+                                    <form method="POST" action="{{ url_for('staff_respond_task', id=c['id']) }}">
+                                        <button type="submit" name="decision" value="accept" class="btn btn-success btn-sm">Accept</button>
+                                        <button type="submit" name="decision" value="reject" class="btn btn-danger btn-sm" onclick="return confirm('Reject this assignment?');">Reject</button>
+                                    </form>
+                                {% endif %}
+                                <a href="{{ url_for('complaint_detail', id=c['id']) }}" class="btn btn-primary btn-sm">Update / Resolve</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-state">No active tasks assigned to you right now.</div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <div class="card-header"><h3 class="card-title">Previously Completed Tasks</h3></div>
+    {% if completed_tasks %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Code</th><th>Category</th><th>Priority</th><th>Status</th><th>Resolved At</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    {% for c in completed_tasks %}
+                    <tr>
+                        <td><strong>{{ c['display_code'] }}</strong></td>
+                        <td>{{ c['type'] }}</td>
+                        <td><span class="badge badge-{{ (c.get('priority') or 'Medium')|lower }}">{{ c.get('priority', 'Medium') }}</span></td>
+                        <td><span class="badge badge-{{ c['status']|lower }}">{{ c['status'] }}</span></td>
+                        <td style="font-size:12px;">{{ (c.get('resolved_at') or c.get('updated_at')) | format_dt }}</td>
+                        <td><a href="{{ url_for('complaint_detail', id=c['id']) }}" class="btn btn-outline btn-sm">View</a></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="empty-state">No completed tasks yet.</div>
+    {% endif %}
+</div>
+{% endblock %}

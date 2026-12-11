@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <title>Edit Complaint</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        :root {
+            --bg: #F7FCBB;
+            --card: rgba(255, 255, 255, 0.92);
+            --text: #4B413F;
+            --input-bg: #FFFFFF;
+            --border: #ddd;
+        }
+        [data-theme="dark"] {
+            --bg: #1E1816;
+            --card: #2A221F;
+            --text: #FAF7EE;
+            --input-bg: #362C28;
+            --border: #5A4D49;
+        }
+
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body{
+            background:var(--bg);
+            color:var(--text);
+            min-height:100vh;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            padding:20px;
+            transition: background 0.25s, color 0.25s;
+        }
+
+        .theme-btn{
+            position:fixed;
+            top:18px;
+            right:18px;
+            padding:8px 14px;
+            border:1px solid var(--border);
+            border-radius:30px;
+            background:var(--card);
+            color:var(--text);
+            font-size:13px;
+            font-weight:600;
+            cursor:pointer;
+            width:auto;
+            margin:0;
+        }
+
+        .box{
+            width:450px;
+            background:var(--card);
+            backdrop-filter:blur(10px);
+            padding:35px;
+            border-radius:20px;
+            box-shadow:0 20px 40px rgba(0,0,0,0.18);
+            border:1px solid var(--border);
+        }
+
+        h3{
+            text-align:center;
+            margin-bottom:20px;
+            color:var(--text);
+            letter-spacing:1px;
+        }
+
+        label{
+            font-size:14px;
+            font-weight:600;
+            color:var(--text);
+        }
+
+        input, textarea, select{
+            width:100%;
+            padding:12px 14px;
+            margin:8px 0 15px 0;
+            border-radius:10px;
+            border:2px solid var(--border);
+            background:var(--input-bg);
+            color:var(--text);
+            outline:none;
+            transition:0.3s;
+            font-size:14px;
+        }
+
+        input:focus, textarea:focus, select:focus{
+            border-color:#B5AA24;
+            box-shadow:0 0 10px rgba(181,170,36,0.35);
+        }
+
+        textarea{
+            resize:none;
+            min-height:100px;
+        }
+
+        button.full-btn{
+            width:100%;
+            padding:12px;
+            border:none;
+            border-radius:30px;
+            cursor:pointer;
+            font-weight:600;
+            letter-spacing:1px;
+            transition:all 0.3s ease;
+            margin-top:8px;
+        }
+
+        .update{
+            background:#B5AA24;
+            color:white;
+        }
+
+        .update:hover{
+            background:#4B413F;
+        }
+
+        .back{
+            background:#2A221F;
+            color:white;
+        }
+
+        .back:hover{
+            background:#4B413F;
+        }
+
+        .pdf{
+            background:#4B413F;
+            color:white;
+        }
+
+        .pdf:hover{
+            background:#B5AA24;
+        }
+
+        a{ text-decoration:none; }
+
+        @media(max-width:500px){
+            .box{ width:92%; }
+        }
+    </style>
+</head>
+
+<body>
+
+<button type="button" class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙 Dark</button>
+
+<div class="box">
+    <h3>Edit Complaint #{{ complaint['id'] }}</h3>
+
+    <form method="POST" action="/update/{{ complaint['id'] }}">
+
+        <label>Name</label>
+        <input type="text" name="name" value="{{ complaint['name'] }}" required>
+
+        <label>Email</label>
+        <input type="email" name="email" value="{{ complaint['email'] }}" required>
+
+        <label>Contact</label>
+        <input type="text" name="contact" value="{{ complaint['contact'] }}" required>
+
+        <label>Complaint Type</label>
+        <select name="type" required>
+            <option value="Eve-teasing" {% if complaint['type']=='Eve-teasing' %}selected{% endif %}>Eve-teasing</option>
+            <option value="Assault" {% if complaint['type']=='Assault' %}selected{% endif %}>Assault</option>
+            <option value="Threat" {% if complaint['type']=='Threat' %}selected{% endif %}>Threat</option>
+            <option value="Rob" {% if complaint['type']=='Rob' %}selected{% endif %}>Rob</option>
+            <option value="Cheating" {% if complaint['type']=='Cheating' %}selected{% endif %}>Cheating</option>
+            <option value="Illegal" {% if complaint['type']=='Illegal' %}selected{% endif %}>Illegal</option>
+            <option value="Others" {% if complaint['type']=='Others' %}selected{% endif %}>Others</option>
+        </select>
+
+        <label>Description</label>
+        <textarea name="description" required>{{ complaint['description'] }}</textarea>
+
+        <label>Status</label>
+        <select name="status" required>
+            <option value="Pending" {% if complaint['status']=='Pending' %}selected{% endif %}>Pending</option>
+            <option value="In Process" {% if complaint['status']=='In Process' %}selected{% endif %}>In Process</option>
+            <option value="Closed" {% if complaint['status']=='Closed' %}selected{% endif %}>Closed</option>
+        </select>
+
+        <button type="submit" class="full-btn update">Update Complaint</button>
+    </form>
+
+    <a href="/view">
+        <button type="button" class="full-btn back">Back</button>
+    </a>
+
+    <a href="/download_single/{{ complaint['id'] }}">
+        <button type="button" class="full-btn pdf">Download PDF</button>
+    </a>
+
+</div>
+
+<script>
+(function(){
+    const t = localStorage.getItem('pd_theme') || 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    document.getElementById('themeBtn').textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
+})();
+function toggleTheme(){
+    const cur = document.documentElement.getAttribute('data-theme') || 'light';
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('pd_theme', next);
+    document.getElementById('themeBtn').textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
+}
+</script>
+
+</body>
+</html>

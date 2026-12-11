@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Users &amp; Staff Management{% endblock %}
+{% block page_title %}Users &amp; Staff Management{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+    <div class="card">
+        <h3 class="card-title" style="margin-bottom:14px;">Create Staff / User / Admin Account</h3>
+        <form method="POST">
+            <div class="form-grid">
+                <div class="field">
+                    <label>Username</label>
+                    <input type="text" name="username" minlength="3" required placeholder="officer_john">
+                </div>
+                <div class="field">
+                    <label>Full Name</label>
+                    <input type="text" name="full_name" required placeholder="Inspector John">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="field">
+                    <label>Role</label>
+                    <select name="role">
+                        <option value="staff">Staff / Officer</option>
+                        <option value="admin">Administrator</option>
+                        <option value="user">Citizen User</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Badge / Employee ID</label>
+                    <input type="text" name="badge_number" placeholder="PD-OFF-104">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="field">
+                    <label>Department / Unit</label>
+                    <input type="text" name="department" placeholder="e.g. Cyber Cell">
+                </div>
+                <div class="field">
+                    <label>Phone</label>
+                    <input type="tel" name="phone" placeholder="Phone number">
+                </div>
+            </div>
+            <div class="form-grid">
+                <div class="field">
+                    <label>Email</label>
+                    <input type="email" name="email" placeholder="officer@pd.gov">
+                </div>
+                <div class="field">
+                    <label>Temporary Password</label>
+                    <input type="password" name="password" minlength="4" required placeholder="Min 4 chars">
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Create Account</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3 class="card-title" style="margin-bottom:14px;">Registered Accounts ({{ users|length }})</h3>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr><th>Name</th><th>Role</th><th>Unit / Badge</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr>
+                        <td>
+                            <div><strong>{{ u.get('full_name') or u['username'] }}</strong></div>
+                            <div style="font-size:11.5px;color:var(--muted);">@{{ u['username'] }} {{ '· ' + u['email'] if u.get('email') else '' }}</div>
+                        </td>
+                        <td><span class="badge badge-assigned">{{ u['role'] }}</span></td>
+                        <td style="font-size:12px;">{{ u.get('department') or '—' }} {{ '(' + u['badge_number'] + ')' if u.get('badge_number') else '' }}</td>
+                        <td>
+                            <span class="badge {{ 'badge-resolved' if u.get('is_active', True) else 'badge-rejected' }}">
+                                {{ 'Active' if u.get('is_active', True) else 'Inactive' }}
+                            </span>
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ url_for('admin_toggle_user', id=u['id']) }}">
+                                <button type="submit" class="btn btn-outline btn-sm">
+                                    {{ 'Deactivate' if u.get('is_active', True) else 'Activate' }}
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

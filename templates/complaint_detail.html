@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+{% block title %}{{ complaint['display_code'] }} - Complaint Details{% endblock %}
+{% block page_title %}Complaint {{ complaint['display_code'] }}{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span class="badge badge-{{ 'process' if complaint['status'] == 'In Process' else complaint['status']|lower }}">{{ complaint['status'] }}</span>
+        <span class="badge badge-{{ (complaint.get('priority') or 'Medium')|lower }}">{{ complaint.get('priority', 'Medium') }} Priority</span>
+        {% if complaint['is_overdue'] %}
+            <span class="badge badge-rejected">SLA Overdue</span>
+        {% endif %}
+        {% if complaint.get('is_escalated') %}
+            <span class="badge badge-escalated">Escalated Level {{ complaint.get('escalation_level', 1) }}</span>
+        {% endif %}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <a href="{{ url_for('download_single', id=complaint['id']) }}" class="btn btn-accent btn-sm">Download Official PDF</a>
+        <a href="{{ url_for('view_complaints') }}" class="btn btn-outline btn-sm">Back to List</a>
+    </div>
+</div>
+
+<div class="grid-2">
+    <!-- Left Column: Details, Files, Actions -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">Case Details</h3>
+                <span style="font-size:12px;color:var(--muted);">Submitted {{ complaint['created_at'] | format_dt }}</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <tbody>
+                        <tr><th style="width:170px;">Reference Code</th><td><strong>{{ complaint['display_code'] }}</strong></td></tr>
+                        <tr><th>Complainant</th><td>{{ complaint['name'] }}</td></tr>
+                        <tr><th>Email</th><td>{{ complaint['email'] }}</td></tr>
+                        <tr><th>Contact</th><td>{{ complaint['contact'] }}</td></tr>
+                        <tr><th>Category</th><td>{{ complaint['type'] }} {% if complaint.get('ai_suggested_category') %}<span style="font-size:11.5px;color:var(--muted);">(AI suggested: {{ complaint['ai_suggested_category'] }}, {{ complaint.get('ai_confidence') or 0 }}%)</span>{% endif %}</td></tr>
+                        <tr><th>Assigned Officer</th><td>{{ complaint.get('assigned_staff_name') or 'Unassigned' }} ({{ complaint.get('assignment_status', 'Unassigned') }})</td></tr>
+                        <tr><th>SLA Deadline</th><td>{{ complaint.get('sla_deadline') | format_dt or 'N/A' }} ({{ complaint.get('sla_hours', 48) }}h SLA)</td></tr>
+                        {% if complaint.get('rejection_reason') %}
+                        <tr><th>Rejection Reason</th><td style="color:var(--danger);">{{ complaint['rejection_reason'] }}</td></tr>
+                        {% endif %}
+                        {% if complaint.get('staff_remarks') %}
+                        <tr><th>Officer Remarks</th><td>{{ complaint['staff_remarks'] }}</td></tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+            <div style="margin-top:16px;">
+                <strong style="font-size:13px;">Description</strong>
+                <p style="margin-top:6px;white-space:pre-wrap;font-size:14px;">{{ complaint['description'] }}</p>
+            </div>
+        </div>
+
+        <!-- Supporting Evidence & Resolution Proof -->
+        <div class="card">
+            <h3 class="card-title" style="margin-bottom:12px;">Attached Documents</h3>
+            <div style="margin-bottom:14px;">
+                <strong style="font-size:13px;">Complainant Evidence</strong>
+                {% if complaint.get('evidence_files') %}
+                    <ul style="margin-top:8px;padding-left:18px;font-size:13.5px;">
+                        {% for f in complaint['evidence_files'] %}
+                            <li style="margin-bottom:6px;">
+                                <a href="{{ url_for('download_attachment', complaint_id=complaint['id'], file_id=f['id']) }}" target="_blank" style="color:var(--primary);font-weight:600;">
+                                    📎 {{ f['name'] }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p style="font-size:13px;color:var(--muted);margin-top:4px;">No supporting evidence uploaded.</p>
+                {% endif %}
+            </div>
+
+            <div>
+                <strong style="font-size:13px;">Officer Resolution Proof</strong>
+                {% if complaint.get('resolution_files') %}
+                    <ul style="margin-top:8px;padding-left:18px;font-size:13.5px;">
+                        {% for f in complaint['resolution_files'] %}
+                            <li style="margin-bottom:6px;">
+                                <a href="{{ url_for('download_attachment', complaint_id=complaint['id'], file_id=f['id']) }}" target="_blank" style="color:var(--success);font-weight:600;">
+                                    ✅ {{ f['name'] }}
+                                </a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p style="font-size:13px;color:var(--muted);margin-top:4px;">No resolution proof uploaded yet.</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Role-Specific Actions -->
+        {% if current_role == 'user' %}
+            <div class="card">
+                <h3 class="card-title" style="margin-bottom:12px;">Actions</h3>
+                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+                    {% if complaint['status'] in ('Pending', 'Reopened') %}
+                        <a href="{{ url_for('edit', id=complaint['id']) }}" class="btn btn-accent btn-sm">Edit Complaint</a>
+                    {% endif %}
+                    {% if complaint['status'] in ('Pending', 'Verified', 'Reopened') %}
+                        <form method="POST" action="{{ url_for('cancel_complaint', id=complaint['id']) }}" onsubmit="return confirm('Cancel this complaint?');">
+                            <button type="submit" class="btn btn-danger btn-sm">Cancel Complaint</button>
+                        </form>
+                    {% endif %}
+                </div>
+
+                {% if complaint['status'] in ('Resolved', 'Closed', 'Rejected') %}
+                    <form method="POST" action="{{ url_for('reopen_complaint', id=complaint['id']) }}" style="margin-bottom:16px;">
+                        <div class="field">
+                            <label for="reopen_reason">Need further help? Reopen Complaint</label>
+                            <input type="text" id="reopen_reason" name="reason" placeholder="Reason for reopening..." required>
+                        </div>
+                        <button type="submit" class="btn btn-outline btn-sm">Reopen Complaint</button>
+                    </form>
+                {% endif %}
+
+                {% if complaint['status'] in ('Resolved', 'Closed') %}
+                    <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;">
+                    <h4 style="font-size:14px;margin-bottom:10px;">Resolution Feedback &amp; Rating</h4>
+                    {% if feedback %}
+                        <div class="alert alert-success">
+                            <strong>Your Rating: {{ feedback['rating'] }} / 5 ★</strong><br>
+                            {{ feedback['comment'] or 'No comment provided.' }}
+                        </div>
+                    {% else %}
+                        <form method="POST" action="{{ url_for('submit_feedback', id=complaint['id']) }}">
+                            <div class="field">
+                                <label for="rating">Rating (1 = Poor, 5 = Excellent)</label>
+                                <select id="rating" name="rating" required>
+                                    <option value="5">5 - Excellent</option>
+                                    <option value="4">4 - Good</option>
+                                    <option value="3">3 - Average</option>
+                                    <option value="2">2 - Fair</option>
+                                    <option value="1">1 - Poor</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="comment">Feedback Comment</label>
+                                <textarea id="comment" name="comment" placeholder="Share your experience with the resolution..."></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-success btn-sm">Submit Feedback</button>
+                        </form>
+                    {% endif %}
+                {% endif %}
+            </div>
+        {% endif %}
+
+        {% if current_role == 'admin' %}
+            <div class="card">
+                <h3 class="card-title" style="margin-bottom:14px;">Admin Controls</h3>
+
+                <form method="POST" action="{{ url_for('admin_verify_complaint', id=complaint['id']) }}" style="margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+                    <strong style="font-size:13px;">1. Verify or Reject Complaint</strong>
+                    <div class="form-grid" style="margin-top:8px;">
+                        <div class="field">
+                            <label>Priority</label>
+                            <select name="priority">
+                                {% for p in valid_priorities %}
+                                    <option value="{{ p }}" {% if complaint.get('priority') == p %}selected{% endif %}>{{ p }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Rejection Reason (if rejecting)</label>
+                            <input type="text" name="reason" placeholder="Required only if rejecting">
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <button type="submit" name="decision" value="verify" class="btn btn-success btn-sm">Verify Complaint</button>
+                        <button type="submit" name="decision" value="reject" class="btn btn-danger btn-sm" onclick="return confirm('Reject this complaint?');">Reject</button>
+                    </div>
+                </form>
+
+                <form method="POST" action="{{ url_for('admin_assign_staff', id=complaint['id']) }}" style="margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+                    <strong style="font-size:13px;">2. Assign to Staff / Officer</strong>
+                    <div class="form-grid" style="margin-top:8px;">
+                        <div class="field">
+                            <label>Select Officer</label>
+                            <select name="staff_id" required>
+                                <option value="">-- Choose Staff --</option>
+                                {% for st in staff_list %}
+                                    <option value="{{ st['id'] }}" {% if complaint.get('assigned_staff_id') == st['id'] %}selected{% endif %}>
+                                        {{ st['full_name'] or st['username'] }} {% if st.get('badge_number') %}({{ st['badge_number'] }}){% endif %}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label>Priority</label>
+                            <select name="priority">
+                                {% for p in valid_priorities %}
+                                    <option value="{{ p }}" {% if complaint.get('priority') == p %}selected{% endif %}>{{ p }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label>Assignment Note</label>
+                        <input type="text" name="note" placeholder="Instructions for assigned officer">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Assign Officer</button>
+                </form>
+
+                <form method="POST" action="{{ url_for('admin_escalate', id=complaint['id']) }}">
+                    <strong style="font-size:13px;">3. Manual SLA Escalation</strong>
+                    <div class="field" style="margin-top:8px;">
+                        <input type="text" name="reason" placeholder="Reason for escalation">
+                    </div>
+                    <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Escalate this complaint?');">Escalate Case</button>
+                </form>
+            </div>
+        {% endif %}
+
+        {% if current_role == 'staff' %}
+            <div class="card">
+                <h3 class="card-title" style="margin-bottom:14px;">Officer Task Actions</h3>
+
+                {% if complaint.get('assignment_status') == 'Pending Acceptance' %}
+                    <form method="POST" action="{{ url_for('staff_respond_task', id=complaint['id']) }}" style="margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+                        <div class="field">
+                            <label>Assignment Response Note</label>
+                            <input type="text" name="note" placeholder="Optional note">
+                        </div>
+                        <div style="display:flex;gap:8px;">
+                            <button type="submit" name="decision" value="accept" class="btn btn-success btn-sm">Accept &amp; Start Work</button>
+                            <button type="submit" name="decision" value="reject" class="btn btn-danger btn-sm" onclick="return confirm('Decline this task?');">Reject Task</button>
+                        </div>
+                    </form>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('staff_update_progress', id=complaint['id']) }}" enctype="multipart/form-data">
+                    <div class="field">
+                        <label>Update Status</label>
+                        <select name="status">
+                            <option value="In Process" {% if complaint['status'] == 'In Process' %}selected{% endif %}>In Process</option>
+                            <option value="Resolved" {% if complaint['status'] == 'Resolved' %}selected{% endif %}>Resolved</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Internal Remarks / Investigation Update</label>
+                        <textarea name="staff_remarks" placeholder="Enter investigation notes or resolution summary...">{{ complaint.get('staff_remarks') or '' }}</textarea>
+                    </div>
+                    <div class="field">
+                        <label>Upload Resolution Proof (Images / PDF)</label>
+                        <input type="file" name="resolution_files" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.pdf">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Save Progress</button>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Right Column: Tracking Timeline & Escalations -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="card">
+            <h3 class="card-title" style="margin-bottom:16px;">Complaint Tracking Timeline</h3>
+            {% if history %}
+                <div class="timeline">
+                    {% for h in history %}
+                        <div class="timeline-item">
+                            <div class="timeline-dot"></div>
+                            <div class="timeline-stage">{{ h['stage'] }} <span class="badge badge-{{ 'process' if h['status'] == 'In Process' else h['status']|lower }}">{{ h['status'] }}</span></div>
+                            <div class="timeline-meta">
+                                {{ h['created_at'] | format_dt }}
+                                {% if h.get('actor_name') %}
+                                    · by {{ h['actor_name'] }} ({{ h.get('actor_role') or 'system' }})
+                                {% endif %}
+                            </div>
+                            <div style="font-size:13.5px;">{{ h['description'] }}</div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">No timeline events recorded yet.</div>
+            {% endif %}
+        </div>
+
+        {% if escalations %}
+            <div class="card">
+                <h3 class="card-title" style="margin-bottom:12px;">Escalation Records</h3>
+                {% for esc in escalations %}
+                    <div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:10px;font-size:13px;">
+                        <strong>Level {{ esc['from_level'] }} → Level {{ esc['to_level'] }}</strong>
+                        <span style="color:var(--muted);float:right;">{{ esc['created_at'] | format_dt }}</span>
+                        <div style="margin-top:4px;">{{ esc['reason'] }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

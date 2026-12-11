@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications Center{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">
+        <h3 class="card-title">Recent Notifications</h3>
+        {% if notifications %}
+            <form method="POST" action="{{ url_for('notifications_read_all') }}">
+                <button type="submit" class="btn btn-outline btn-sm">Mark All as Read</button>
+            </form>
+        {% endif %}
+    </div>
+
+    {% if notifications %}
+        <div style="display:flex;flex-direction:column;gap:12px;">
+            {% for n in notifications %}
+            <div style="padding:14px 16px;border:1px solid var(--border);border-radius:12px;background:{{ 'var(--surface-alt)' if not n['is_read'] else 'transparent' }};display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+                <div>
+                    <div style="font-weight:700;font-size:14px;">
+                        {% if not n['is_read'] %}<span class="badge badge-verified" style="margin-right:6px;">New</span>{% endif %}
+                        {{ n['title'] }}
+                        {% if n.get('email_sent') %}<span class="badge badge-resolved" style="margin-left:6px;">Email Sent</span>{% endif %}
+                    </div>
+                    <p style="font-size:13.5px;margin-top:4px;">{{ n['message'] }}</p>
+                    <div style="font-size:11.5px;color:var(--muted);margin-top:4px;">{{ n['created_at'] | format_dt }}</div>
+                </div>
+                <div style="display:flex;gap:8px;">
+                    {% if n.get('complaint_id') %}
+                        <a href="{{ url_for('complaint_detail', id=n['complaint_id']) }}" class="btn btn-primary btn-sm">Open Case</a>
+                    {% endif %}
+                    {% if not n['is_read'] %}
+                        <form method="POST" action="{{ url_for('notification_mark_read', id=n['id']) }}">
+                            <button type="submit" class="btn btn-outline btn-sm">Mark Read</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state">You have no notifications yet.</div>
+    {% endif %}
+</div>
+{% endblock %}

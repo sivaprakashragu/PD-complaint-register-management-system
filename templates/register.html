@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <title>Register</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        :root {
+            --bg: #F7FCBB;
+            --card: rgba(255, 255, 255, 0.92);
+            --text: #4B413F;
+            --input-bg: #FFFFFF;
+            --border: #ddd;
+            --primary: #B5AA24;
+            --secondary: #4B413F;
+        }
+        [data-theme="dark"] {
+            --bg: #1E1816;
+            --card: #2A221F;
+            --text: #FAF7EE;
+            --input-bg: #362C28;
+            --border: #5A4D49;
+            --primary: #B5AA24;
+            --secondary: #4B413F;
+        }
+
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body{
+            background:var(--bg);
+            color:var(--text);
+            min-height:100vh;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            transition: background 0.25s, color 0.25s;
+        }
+
+        .theme-btn{
+            position:fixed;
+            top:18px;
+            right:18px;
+            padding:8px 14px;
+            border:1px solid var(--border);
+            border-radius:30px;
+            background:var(--card);
+            color:var(--text);
+            font-size:13px;
+            font-weight:600;
+            cursor:pointer;
+        }
+
+        .box{
+            width:380px;
+            background:var(--card);
+            backdrop-filter:blur(10px);
+            padding:35px;
+            border-radius:20px;
+            box-shadow:0 20px 40px rgba(0,0,0,0.18);
+            border:1px solid var(--border);
+        }
+
+        h2{
+            text-align:center;
+            margin-bottom:25px;
+            color:var(--text);
+            letter-spacing:1px;
+        }
+
+        input{
+            width:100%;
+            padding:12px 15px;
+            margin:12px 0;
+            border-radius:12px;
+            border:2px solid var(--border);
+            background:var(--input-bg);
+            color:var(--text);
+            outline:none;
+            transition:0.3s;
+            font-size:14px;
+        }
+
+        input:focus{
+            border-color:#B5AA24;
+            box-shadow:0 0 10px rgba(181,170,36,0.35);
+        }
+
+        button.submit-btn{
+            width:100%;
+            padding:12px;
+            margin-top:15px;
+            border:none;
+            border-radius:30px;
+            background:var(--primary);
+            color:white;
+            font-weight:600;
+            letter-spacing:1px;
+            cursor:pointer;
+            transition:all 0.3s ease;
+        }
+
+        button.submit-btn:hover{
+            background:var(--secondary);
+            transform:translateY(-2px);
+        }
+
+        .error{
+            margin-top:15px;
+            padding:10px;
+            border-radius:10px;
+            background:rgba(220,53,69,0.15);
+            color:#dc2626;
+            text-align:center;
+            font-size:14px;
+        }
+
+        .back{
+            margin-top:20px;
+            text-align:center;
+        }
+
+        .back a{
+            text-decoration:none;
+            color:var(--text);
+            font-weight:600;
+            transition:0.3s;
+        }
+
+        .back a:hover{
+            color:#B5AA24;
+            text-decoration:underline;
+        }
+
+        @media(max-width:480px){
+            .box{
+                width:90%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<button type="button" class="theme-btn" id="themeBtn" onclick="toggleTheme()">🌙 Dark</button>
+
+<div class="box">
+    <h2>Create Account</h2>
+
+    <form method="POST">
+        <input type="text" name="username" required minlength="3" placeholder="Username (min 3 chars)" autocomplete="username">
+        <input type="password" name="password" required minlength="4" placeholder="Password (min 4 chars)" autocomplete="new-password">
+        <button type="submit" class="submit-btn">Register</button>
+    </form>
+
+    {% if error %}
+        <div class="error">{{ error }}</div>
+    {% endif %}
+
+    <div class="back">
+        <a href="/login">Back to Login</a>
+    </div>
+</div>
+
+<script>
+(function(){
+    const t = localStorage.getItem('pd_theme') || 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    document.getElementById('themeBtn').textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
+})();
+function toggleTheme(){
+    const cur = document.documentElement.getAttribute('data-theme') || 'light';
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('pd_theme', next);
+    document.getElementById('themeBtn').textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
+}
+</script>
+
+</body>
+</html>

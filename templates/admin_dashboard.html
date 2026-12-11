@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard &amp; Analytics{% endblock %}
+{% block page_title %}Admin Operations &amp; Analytics{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap;">
+    <div style="font-size:13.5px;color:var(--muted);">Real-time complaint analytics, SLA monitoring, and case dispatch</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <form method="POST" action="{{ url_for('admin_run_sla') }}">
+            <button type="submit" class="btn btn-danger btn-sm">Run SLA Escalation Check</button>
+        </form>
+        <a href="{{ url_for('admin_export_csv') }}" class="btn btn-outline btn-sm">Export CSV</a>
+        <a href="{{ url_for('view_complaints') }}" class="btn btn-primary btn-sm">Manage All Complaints</a>
+    </div>
+</div>
+
+<div class="grid-4">
+    <div class="card kpi-card">
+        <div class="kpi-label">Total Complaints</div>
+        <div class="kpi-value">{{ stats.total }}</div>
+        <div class="kpi-sub">All recorded cases</div>
+    </div>
+    <div class="card kpi-card">
+        <div class="kpi-label">Pending / Review</div>
+        <div class="kpi-value" style="color:var(--warning);">{{ stats.pending }}</div>
+        <div class="kpi-sub">Needs verification or assignment</div>
+    </div>
+    <div class="card kpi-card">
+        <div class="kpi-label">In Progress</div>
+        <div class="kpi-value" style="color:var(--info);">{{ stats.in_progress }}</div>
+        <div class="kpi-sub">Active investigations</div>
+    </div>
+    <div class="card kpi-card">
+        <div class="kpi-label">Resolved / Closed</div>
+        <div class="kpi-value" style="color:var(--success);">{{ stats.resolved }}</div>
+        <div class="kpi-sub">Rejected/Cancelled: {{ stats.rejected }}</div>
+    </div>
+    <div class="card kpi-card">
+        <div class="kpi-label">Overdue SLA</div>
+        <div class="kpi-value" style="color:var(--danger);">{{ stats.overdue }}</div>
+        <div class="kpi-sub">Escalated total: {{ stats.escalated }}</div>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Complaints by Status</h3></div>
+        <canvas id="statusChart" height="220"></canvas>
+    </div>
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Complaints by Priority</h3></div>
+        <canvas id="priorityChart" height="220"></canvas>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Complaints by Category</h3></div>
+        <canvas id="categoryChart" height="220"></canvas>
+    </div>
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">7-Day Submission Trend</h3></div>
+        <canvas id="trendChart" height="220"></canvas>
+    </div>
+</div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Overdue SLA Monitor</h3>
+            <a href="{{ url_for('view_complaints', overdue='1') }}" class="btn btn-outline btn-sm">View All Overdue</a>
+        </div>
+        {% if overdue_list %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Code</th><th>Type</th><th>Priority</th><th>Deadline</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for c in overdue_list %}
+                        <tr>
+                            <td><strong>{{ c['display_code'] }}</strong></td>
+                            <td>{{ c['type'] }}</td>
+                            <td><span class="badge badge-{{ (c.get('priority') or 'Medium')|lower }}">{{ c.get('priority', 'Medium') }}</span></td>
+                            <td style="font-size:12px;color:var(--danger);">{{ c.get('sla_deadline') | format_dt }}</td>
+                            <td><a href="{{ url_for('complaint_detail', id=c['id']) }}" class="btn btn-danger btn-sm">Review</a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">No overdue complaints right now.</div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">Recent Complaints</h3>
+            <a href="{{ url_for('view_complaints') }}" class="btn btn-outline btn-sm">See All</a>
+        </div>
+        {% if recent_complaints %}
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr><th>Code</th><th>Complainant</th><th>Status</th><th>Officer</th><th>Action</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for c in recent_complaints %}
+                        <tr>
+                            <td><strong>{{ c['display_code'] }}</strong></td>
+                            <td>{{ c['name'] }}</td>
+                            <td><span class="badge badge-{{ 'process' if c['status'] == 'In Process' else c['status']|lower }}">{{ c['status'] }}</span></td>
+                            <td>{{ c.get('assigned_staff_name') or 'Unassigned' }}</td>
+                            <td><a href="{{ url_for('complaint_detail', id=c['id']) }}" class="btn btn-primary btn-sm">Manage</a></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="empty-state">No complaints submitted yet.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const chartData = {{ chart_data | tojson }};
+const palette = ['#4B413F', '#B5AA24', '#786A67', '#D4C63B', '#9A8F1C', '#615350', '#E5DC7A', '#362E2C'];
+
+new Chart(document.getElementById('statusChart'), {
+    type: 'doughnut',
+    data: {
+        labels: chartData.status_labels.length ? chartData.status_labels : ['No Data'],
+        datasets: [{ data: chartData.status_values.length ? chartData.status_values : [0], backgroundColor: palette }]
+    },
+    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+});
+
+new Chart(document.getElementById('priorityChart'), {
+    type: 'bar',
+    data: {
+        labels: chartData.priority_labels,
+        datasets: [{
+            label: 'Complaints',
+            data: chartData.priority_values,
+            backgroundColor: ['#A3988C', '#B5AA24', '#786A67', '#4B413F'],
+            borderRadius: 6
+        }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+new Chart(document.getElementById('categoryChart'), {
+    type: 'bar',
+    data: {
+        labels: chartData.category_labels.length ? chartData.category_labels : ['None'],
+        datasets: [{
+            label: 'Cases',
+            data: chartData.category_values.length ? chartData.category_values : [0],
+            backgroundColor: '#4B413F',
+            borderRadius: 6
+        }]
+    },
+    options: { indexAxis: 'y', responsive: true, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+
+new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+        labels: chartData.trend_labels,
+        datasets: [{
+            label: 'Submissions',
+            data: chartData.trend_values,
+            borderColor: '#B5AA24',
+            backgroundColor: 'rgba(181, 170, 36, 0.22)',
+            fill: true,
+            tension: 0.3
+        }]
+    },
+    options: { responsive: true, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+});
+</script>
+{% endblock %}
